@@ -1,6 +1,7 @@
 "use client";
 
 import { useParticipantAttributes, useParticipants } from "@livekit/components-react";
+import { handRaisedAt } from "@/components/RaiseHand";
 
 const DEVICES = {
   mobile: { icon: "📱", label: "Mobile" },
@@ -23,8 +24,14 @@ export function ParticipantsButton({ open, onClick }) {
   );
 }
 
+// Raised hands first (earliest at the top), then everyone else in join order.
+const byRaisedHand = (a, b) =>
+  (handRaisedAt(a) || Infinity) === (handRaisedAt(b) || Infinity)
+    ? 0
+    : (handRaisedAt(a) || Infinity) - (handRaisedAt(b) || Infinity);
+
 export function ParticipantsPanel({ onClose }) {
-  const participants = useParticipants();
+  const participants = [...useParticipants()].sort(byRaisedHand);
   return (
     <aside
       id="participants-panel"
@@ -60,13 +67,18 @@ function ParticipantRow({ participant }) {
       <span className="w-8 shrink-0 text-center text-xl" aria-hidden="true">
         {device.icon}
       </span>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="truncate text-sm text-white">
           {participant.name || "Guest"}
           {participant.isLocal && <span className="text-gray-400"> (You)</span>}
         </p>
         <p className="text-xs text-gray-400">{device.label}</p>
       </div>
+      {handRaisedAt(participant) > 0 && (
+        <span role="img" aria-label="Hand raised" title="Wants to speak">
+          ✋
+        </span>
+      )}
     </li>
   );
 }

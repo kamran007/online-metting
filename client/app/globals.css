@@ -10,3 +10,9 @@ body {
 * {
   box-sizing: border-box;
 }
+
+/* Hide meeting controls for devices this computer doesn't have. */
+.no-microphone .lk-button-group:has([data-lk-source="microphone"]),
+.no-camera .lk-button-group:has([data-lk-source="camera"]) {
+  display: none;
+}

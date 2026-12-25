@@ -132,6 +132,7 @@ export async function POST(req) {
       canPublish: true,
       canSubscribe: true,
       canPublishData: true,
+      canUpdateOwnMetadata: true, // needed to raise a hand
     });
 
     const token = await at.toJwt();

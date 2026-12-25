@@ -124,6 +124,7 @@ app.post("/token", async (req, res) => {
       canPublish: true,
       canSubscribe: true,
       canPublishData: true,
+      canUpdateOwnMetadata: true, // needed to raise a hand
     });
 
     const token = await at.toJwt();

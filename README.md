@@ -96,6 +96,8 @@ certificate setup. The `/api/token` route runs as a Node serverless function.
 - Google sign-in (Firebase) with verified server-side identity, or guest mode
 - Create a room (password required) or join by link/code. Codes are signed by the
   server with `LIVEKIT_API_SECRET`, so changing that secret invalidates old links
+- Join without a microphone or camera to watch, listen and chat
+- Raise hand: everyone sees who wants to speak, in the order hands went up
 - Participants list with each person's device type (mobile or laptop/PC)
 - Multi-party audio/video via SFU — mute, camera, **screen share**, chat,
   active-speaker focus, connection-quality indicators (LiveKit `VideoConference`)

@@ -10,6 +10,8 @@ import {
 } from "@livekit/components-react";
 import { VideoPresets } from "livekit-client";
 import { ParticipantsButton, ParticipantsPanel } from "@/components/ParticipantsPanel";
+import { MeetingDevices, useAvailableDevices } from "@/components/MeetingDevices";
+import { RaiseHandButton, RaisedHandsNotice } from "@/components/RaiseHand";
 import { getDeviceType } from "@/lib/device";
 
 // Same-origin Next API route by default; override only for the standalone server.
@@ -54,6 +56,7 @@ export default function RoomPage() {
   const [error, setError] = useState(null);
   const [guestName, setGuestName] = useState("");
   const [showParticipants, setShowParticipants] = useState(false);
+  const devices = useAvailableDevices();
 
   // Fetch a LiveKit access token ONCE per (user, room). Minting again would hand
   // LiveKitRoom a new token and force a disconnect/reconnect ("client initiated
@@ -168,8 +171,9 @@ export default function RoomPage() {
         token={token}
         serverUrl={serverUrl}
         connect
-        audio
-        video
+        // <MeetingDevices> turns these on, so a device problem can't end the call.
+        audio={false}
+        video={false}
         options={ROOM_OPTIONS}
         data-lk-theme="default"
         style={{ height: "100%", display: "flex", flexDirection: "column" }}
@@ -181,14 +185,24 @@ export default function RoomPage() {
             <h1 className="font-semibold text-white">Meet</h1>
             <CopyLink />
           </div>
-          <ParticipantsButton
-            open={showParticipants}
-            onClick={() => setShowParticipants((open) => !open)}
-          />
+          <div className="flex items-center gap-2">
+            <RaiseHandButton />
+            <ParticipantsButton
+              open={showParticipants}
+              onClick={() => setShowParticipants((open) => !open)}
+            />
+          </div>
         </header>
 
+        <MeetingDevices devices={devices} />
+
         <div className="relative flex min-h-0 flex-1">
-          <div className="min-w-0 flex-1">
+          <div
+            className={`relative min-w-0 flex-1 ${
+              devices?.microphone === false ? "no-microphone" : ""
+            } ${devices?.camera === false ? "no-camera" : ""}`}
+          >
+            <RaisedHandsNotice />
             <VideoConference chatMessageFormatter={formatChatMessageLinks} />
           </div>
           {showParticipants && (
