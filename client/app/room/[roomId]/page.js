@@ -9,6 +9,8 @@ import {
   formatChatMessageLinks,
 } from "@livekit/components-react";
 import { VideoPresets } from "livekit-client";
+import { ParticipantsButton, ParticipantsPanel } from "@/components/ParticipantsPanel";
+import { getDeviceType } from "@/lib/device";
 
 // Same-origin Next API route by default; override only for the standalone server.
 const TOKEN_ENDPOINT =
@@ -51,6 +53,7 @@ export default function RoomPage() {
   );
   const [error, setError] = useState(null);
   const [guestName, setGuestName] = useState("");
+  const [showParticipants, setShowParticipants] = useState(false);
 
   // Fetch a LiveKit access token ONCE per (user, room). Minting again would hand
   // LiveKitRoom a new token and force a disconnect/reconnect ("client initiated
@@ -67,7 +70,12 @@ export default function RoomPage() {
         const res = await fetch(TOKEN_ENDPOINT, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ room, name: displayName, idToken }),
+          body: JSON.stringify({
+            room,
+            name: displayName,
+            idToken,
+            device: getDeviceType(),
+          }),
         });
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
@@ -155,51 +163,62 @@ export default function RoomPage() {
   if (!token || !serverUrl) return <Centered>Connecting…</Centered>;
 
   return (
-    <div className="flex h-[100dvh] flex-col">
-      <header className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <h1 className="font-semibold text-white">Meet</h1>
-          <CopyCode code={room} />
-        </div>
-      </header>
+    <div className="h-[100dvh]">
+      <LiveKitRoom
+        token={token}
+        serverUrl={serverUrl}
+        connect
+        audio
+        video
+        options={ROOM_OPTIONS}
+        data-lk-theme="default"
+        style={{ height: "100%", display: "flex", flexDirection: "column" }}
+        onDisconnected={leave}
+        onError={(e) => setError(e.message)}
+      >
+        <header className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5">
+          <div className="flex items-center gap-3">
+            <h1 className="font-semibold text-white">Meet</h1>
+            <CopyLink />
+          </div>
+          <ParticipantsButton
+            open={showParticipants}
+            onClick={() => setShowParticipants((open) => !open)}
+          />
+        </header>
 
-      <div className="min-h-0 flex-1">
-        <LiveKitRoom
-          token={token}
-          serverUrl={serverUrl}
-          connect
-          audio
-          video
-          options={ROOM_OPTIONS}
-          data-lk-theme="default"
-          style={{ height: "100%" }}
-          onDisconnected={leave}
-          onError={(e) => setError(e.message)}
-        >
-          <VideoConference chatMessageFormatter={formatChatMessageLinks} />
-        </LiveKitRoom>
-      </div>
+        <div className="relative flex min-h-0 flex-1">
+          <div className="min-w-0 flex-1">
+            <VideoConference chatMessageFormatter={formatChatMessageLinks} />
+          </div>
+          {showParticipants && (
+            <ParticipantsPanel onClose={() => setShowParticipants(false)} />
+          )}
+        </div>
+      </LiveKitRoom>
     </div>
   );
 }
 
-function CopyCode({ code }) {
+function CopyLink() {
   const [copied, setCopied] = useState(false);
   return (
     <button
       onClick={async () => {
         try {
-          await navigator.clipboard.writeText(code);
+          await navigator.clipboard.writeText(
+            window.location.origin + window.location.pathname
+          );
           setCopied(true);
           setTimeout(() => setCopied(false), 1500);
         } catch {
           /* ignore */
         }
       }}
-      title="Copy meeting code"
+      title="Copy the link other people can use to join"
       className="rounded-md bg-white/5 px-3 py-1 text-sm text-gray-300 ring-1 ring-white/10 hover:bg-white/10"
     >
-      {copied ? "Copied!" : code}
+      {copied ? "Copied!" : "Copy invite link"}
     </button>
   );
 }

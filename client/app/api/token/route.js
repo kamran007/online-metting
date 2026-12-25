@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { AccessToken, RoomServiceClient } from "livekit-server-sdk";
+import { isValidRoomCode } from "@/lib/roomCode";
 
 // firebase-admin + livekit-server-sdk need the Node runtime (not Edge).
 export const runtime = "nodejs";
@@ -68,9 +69,15 @@ export async function POST(req) {
       );
     }
 
-    const { room, name, idToken } = await req.json().catch(() => ({}));
+    const { room, name, idToken, device } = await req.json().catch(() => ({}));
     if (!room || typeof room !== "string" || room.length > 128) {
       return NextResponse.json({ error: "Valid 'room' is required." }, { status: 400 });
+    }
+    if (!isValidRoomCode(room)) {
+      return NextResponse.json(
+        { error: "This meeting link isn't valid. Ask the host for a new link." },
+        { status: 403 }
+      );
     }
 
     let identity;
@@ -116,6 +123,8 @@ export async function POST(req) {
       identity,
       name: displayName,
       ttl: "1h",
+      // Shown to everyone in the participants list.
+      attributes: { device: device === "mobile" ? "mobile" : "laptop" },
     });
     at.addGrant({
       roomJoin: true,

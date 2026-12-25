@@ -67,6 +67,7 @@ backend needed — `/api/token` runs inside the same dev server.
 | `LIVEKIT_URL`                     | **no**  | LiveKit URL returned by the token route   |
 | `LIVEKIT_API_KEY`                 | **no**  | LiveKit API key (secret)                  |
 | `LIVEKIT_API_SECRET`              | **no**  | LiveKit API secret (secret)               |
+| `MEETING_CREATE_PASSWORD`         | **no**  | Password required to create a meeting     |
 | `FIREBASE_PROJECT_ID` *(opt)*     | **no**  | Firebase Admin — verify Google identities |
 | `FIREBASE_CLIENT_EMAIL` *(opt)*   | **no**  | Firebase Admin service account            |
 | `FIREBASE_PRIVATE_KEY` *(opt)*    | **no**  | Firebase Admin private key (`\n`-escaped) |
@@ -93,7 +94,9 @@ certificate setup. The `/api/token` route runs as a Node serverless function.
 ## Features
 
 - Google sign-in (Firebase) with verified server-side identity, or guest mode
-- Create a room (random code) or join by code
+- Create a room (password required) or join by link/code. Codes are signed by the
+  server with `LIVEKIT_API_SECRET`, so changing that secret invalidates old links
+- Participants list with each person's device type (mobile or laptop/PC)
 - Multi-party audio/video via SFU — mute, camera, **screen share**, chat,
   active-speaker focus, connection-quality indicators (LiveKit `VideoConference`)
 - Adaptive stream + dynacast + simulcast + audio RED/DTX

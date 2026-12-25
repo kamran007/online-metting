@@ -4,19 +4,16 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/AuthContext";
 
-function randomRoomId() {
-  // 3 groups of 3 lowercase letters, e.g. abc-defg-hij
-  const a = () =>
-    Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 3) || "xyz";
-  return `${a()}-${a()}${a()}-${a()}`.slice(0, 12);
-}
-
 export default function Home() {
   const { user, loading, signInWithGoogle, signInAsGuest, signOut } = useAuth();
   const router = useRouter();
   const [code, setCode] = useState("");
   const [guestName, setGuestName] = useState("");
   const [authError, setAuthError] = useState(null);
+  const [askPassword, setAskPassword] = useState(false);
+  const [password, setPassword] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState(null);
 
   const handleGoogle = async () => {
     setAuthError(null);
@@ -86,9 +83,31 @@ export default function Home() {
     );
   }
 
-  const createRoom = () => router.push(`/room/${randomRoomId()}`);
+  const createRoom = async (e) => {
+    e.preventDefault();
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const res = await fetch("/api/rooms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Couldn't create the meeting.");
+      router.push(`/room/${data.room}`);
+    } catch (err) {
+      setCreateError(err.message);
+      setCreating(false);
+    }
+  };
   const joinRoom = () => {
-    const id = code.trim().replace(/\s+/g, "");
+    // Accepts a meeting code or a full invite link.
+    const id = code
+      .replace(/\s+/g, "")
+      .replace(/^.*\/room\//, "")
+      .replace(/[/?#].*$/, "")
+      .toLowerCase();
     if (id) router.push(`/room/${encodeURIComponent(id)}`);
   };
 
@@ -122,16 +141,45 @@ export default function Home() {
             Start or join a meeting
           </h2>
           <p className="mt-2 text-gray-400">
-            Create a new room or enter a meeting code to join.
+            Create a new room (password needed) or join with a code or link.
           </p>
 
           <div className="mt-8 space-y-4">
-            <button
-              onClick={createRoom}
-              className="w-full rounded-lg bg-blue-600 px-4 py-3 font-medium text-white transition hover:bg-blue-500"
-            >
-              New meeting
-            </button>
+            {askPassword ? (
+              <form onSubmit={createRoom}>
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password to create a meeting"
+                    aria-label="Password to create a meeting"
+                    autoComplete="off"
+                    autoFocus
+                    className="min-w-0 flex-1 rounded-lg bg-gray-900 px-4 py-3 text-white outline-none ring-1 ring-white/10 placeholder:text-gray-500 focus:ring-blue-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!password || creating}
+                    className="rounded-lg bg-blue-600 px-5 py-3 font-medium text-white transition enabled:hover:bg-blue-500 disabled:opacity-40"
+                  >
+                    {creating ? "Creating…" : "Create"}
+                  </button>
+                </div>
+                {createError && (
+                  <p role="alert" className="mt-2 text-sm text-red-400">
+                    {createError}
+                  </p>
+                )}
+              </form>
+            ) : (
+              <button
+                onClick={() => setAskPassword(true)}
+                className="w-full rounded-lg bg-blue-600 px-4 py-3 font-medium text-white transition hover:bg-blue-500"
+              >
+                New meeting
+              </button>
+            )}
 
             <div className="flex items-center gap-2">
               <div className="h-px flex-1 bg-white/10" />
@@ -144,7 +192,7 @@ export default function Home() {
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && joinRoom()}
-                placeholder="Enter meeting code"
+                placeholder="Enter meeting code or link"
                 className="flex-1 rounded-lg bg-gray-900 px-4 py-3 text-white outline-none ring-1 ring-white/10 placeholder:text-gray-500 focus:ring-blue-500"
               />
               <button

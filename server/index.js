@@ -1,7 +1,7 @@
 import http from "http";
 import https from "https";
 import fs from "fs";
-import { randomUUID } from "crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -15,6 +15,18 @@ const HOST = process.env.HOST || "0.0.0.0";
 const LIVEKIT_URL = process.env.LIVEKIT_URL || "";
 const API_KEY = process.env.LIVEKIT_API_KEY || "";
 const API_SECRET = process.env.LIVEKIT_API_SECRET || "";
+
+// Only accept meeting codes issued by the Next app's /api/rooms (which asks for
+// the create password). Must match client/lib/roomCode.js.
+function isValidRoomCode(code) {
+  const match = /^([a-z]{3}-[a-z]{4}-[a-z]{3})-([0-9a-f]{12})$/.exec(code);
+  if (!match) return false;
+  const expected = createHmac("sha256", API_SECRET)
+    .update(`meet-room:${match[1]}`)
+    .digest("hex")
+    .slice(0, 12);
+  return timingSafeEqual(Buffer.from(match[2]), Buffer.from(expected));
+}
 
 // CLIENT_ORIGIN: single origin, comma-separated list, or "*".
 const rawOrigin = process.env.CLIENT_ORIGIN || "http://localhost:3000";
@@ -55,7 +67,7 @@ app.get("/health", (_req, res) =>
 );
 
 /**
- * POST /token  { room, name, idToken? }
+ * POST /token  { room, name, idToken?, device? }
  * Returns a short-lived LiveKit access token scoped to `room`.
  * If Firebase Admin is configured and a valid idToken is supplied, identity is
  * the verified Firebase uid; otherwise the caller is treated as an unverified
@@ -69,9 +81,14 @@ app.post("/token", async (req, res) => {
         .json({ error: "Server missing LIVEKIT_API_KEY / LIVEKIT_API_SECRET." });
     }
 
-    const { room, name, idToken } = req.body || {};
+    const { room, name, idToken, device } = req.body || {};
     if (!room || typeof room !== "string" || room.length > 128) {
       return res.status(400).json({ error: "Valid 'room' is required." });
+    }
+    if (!isValidRoomCode(room)) {
+      return res.status(403).json({
+        error: "This meeting link isn't valid. Ask the host for a new link.",
+      });
     }
 
     let identity;
@@ -99,6 +116,7 @@ app.post("/token", async (req, res) => {
       identity,
       name: displayName,
       ttl: "1h",
+      attributes: { device: device === "mobile" ? "mobile" : "laptop" },
     });
     at.addGrant({
       roomJoin: true,
